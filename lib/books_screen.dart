@@ -1,23 +1,74 @@
 import 'package:flutter/material.dart';
-import 'models/book.dart';
-import 'cart_badge.dart';
+import 'package:provider/provider.dart';
 
-class BooksScreen extends StatelessWidget {
-  const BooksScreen({super.key, required this.cart, required this.onAdd, required this.total});
-  final List<Book> cart;
-  final void Function(Book) onAdd;
-  final int total;
+import 'cart_badge.dart';
+import 'models/book.dart';
+import 'models/cart.dart';
+
+class BooksScreen extends StatefulWidget {
+  const BooksScreen({super.key});
+  @override
+  State<BooksScreen> createState() => _BooksScreenState();
+}
+
+class _BooksScreenState extends State<BooksScreen> {
+  String search = '';
+
   @override
   Widget build(BuildContext context) {
     debugPrint('BooksScreen build');
+    final visible = books.where(
+      (b) =>
+          '${b.title} ${b.author}'.toLowerCase().contains(search.toLowerCase()),
+    );
     return Scaffold(
-      appBar: AppBar(title: const Text('Books'), actions: [CartBadge(count: cart.length, total: total)]),
-      body: ListView(children: books.map((b) {
-        debugPrint('row ${b.title}');
-        return ListTile(title: Text(b.title), subtitle: Text(b.author),
-          trailing: cart.contains(b) ? const Text('Added') : OutlinedButton(
-            onPressed: () => onAdd(b), child: const Text('Add')));
-      }).toList()),
+      appBar: AppBar(
+        title: const Text('Books'),
+        actions: const [CartBadge()],
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(60),
+          child: Padding(
+            padding: const EdgeInsets.all(8),
+            child: TextField(
+              decoration: const InputDecoration(
+                hintText: 'Search books',
+                prefixIcon: Icon(Icons.search),
+                border: OutlineInputBorder(),
+              ),
+              onChanged: (value) => setState(() => search = value),
+            ),
+          ),
+        ),
+      ),
+      body: ListView(children: [for (final b in visible) BookRow(book: b)]),
+    );
+  }
+}
+
+class BookRow extends StatelessWidget {
+  const BookRow({super.key, required this.book});
+  final Book book;
+
+  @override
+  Widget build(BuildContext context) {
+    final added = context.select<Cart, bool>((c) => c.items.contains(book));
+    debugPrint('row ${book.title}');
+    return ListTile(
+      title: Text(book.title),
+      subtitle: Text('${book.author}\n${book.price} ₸'),
+      isThreeLine: true,
+      trailing: added
+          ? const Text('Added')
+          : OutlinedButton(
+              onPressed: () {
+                final ok = context.read<Cart>().add(book);
+                if (ok) {
+                  ScaffoldMessenger.of(context)
+                      .showSnackBar(const SnackBar(content: Text('Added')));
+                }
+              },
+              child: const Text('Add'),
+            ),
     );
   }
 }
